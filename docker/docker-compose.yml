@@ -1,0 +1,25 @@
+version: "3.9"
+
+services:
+  vrp:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      - BASE_URL=${BASE_URL:-https://playwright.dev}
+      - CI=true
+    volumes:
+      # Mount baselines from host so approved baselines persist
+      - ../baselines:/app/baselines
+      # Mount snapshots out to host for inspection
+      - ../snapshots:/app/snapshots
+    # Playwright needs a shm increase to avoid OOM on full-page screenshots
+    shm_size: "2gb"
+
+  # Optional: run a local dev server and test against it
+  # app:
+  #   image: nginx:alpine
+  #   volumes:
+  #     - ../your-app/dist:/usr/share/nginx/html
+  #   ports:
+  #     - "3000:80"

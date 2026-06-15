@@ -1,0 +1,27 @@
+{
+  "name": "visual-regression-platform",
+  "version": "1.0.0",
+  "description": "Visual regression testing platform — pixel-accurate UI change detection with baseline management and HTML reports",
+  "scripts": {
+    "test": "playwright test",
+    "test:ci": "playwright test --reporter=list,./reporter/html-reporter.ts",
+    "test:docker": "docker-compose run --rm vrp",
+    "approve": "ts-node scripts/approve-baseline.ts",
+    "clean": "ts-node scripts/clean-snapshots.ts",
+    "report": "open snapshots/report/index.html"
+  },
+  "dependencies": {
+    "pixelmatch": "^5.3.0",
+    "pngjs": "^7.0.0",
+    "chalk": "^5.3.0",
+    "commander": "^12.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0",
+    "@types/node": "^20.0.0",
+    "@types/pixelmatch": "^5.2.6",
+    "@types/pngjs": "^6.0.4",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.0"
+  }
+}
