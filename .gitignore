@@ -1,18 +1,8 @@
 node_modules/
 dist/
-
-# Snapshots are ephemeral — only baselines are committed
-snapshots/actual/
-snapshots/diff/
-snapshots/report/
-
-# But keep baselines in version control
-!baselines/
-
-# Playwright artifacts
+# Generated on every run; only baselines/ is committed.
+snapshots/
 test-results/
 playwright-report/
-
-# Env
 .env
 .env.local

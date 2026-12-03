@@ -1,17 +1,9 @@
-# Visual Regression Platform — Dockerfile
-# Uses the official Playwright image to guarantee consistent rendering
-# across developer machines and CI environments.
-
-FROM mcr.microsoft.com/playwright:v1.44.0-jammy
+# Runs the suite in the same image CI uses, so screenshots match the baselines.
+FROM mcr.microsoft.com/playwright:v1.61.0-noble
 
 WORKDIR /app
-
-# Install deps first (cache layer)
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 RUN npm ci
-
-# Copy source
 COPY . .
 
-# Default command runs the full test suite
-CMD ["npm", "run", "test:ci"]
+CMD ["npm", "test"]

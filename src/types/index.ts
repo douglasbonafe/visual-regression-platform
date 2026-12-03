@@ -9,10 +9,10 @@ export interface VRPConfig {
   maxDiffRatio: number;
   /** Viewports to capture for each snapshot */
   viewports: Viewport[];
-  /** Whether to auto-update baselines when none exist */
+  /** Approve a capture as the baseline when none exists (status stays "new") */
   autoApproveNew: boolean;
-  /** Animation handling */
-  animations: "disabled" | "allow";
+  /** Re-approve new and failed captures instead of failing (VRP_UPDATE_BASELINES=1) */
+  updateBaselines: boolean;
 }
 
 export interface Viewport {

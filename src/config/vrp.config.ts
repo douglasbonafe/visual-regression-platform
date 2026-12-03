@@ -11,7 +11,7 @@ export const defaultConfig: VRPConfig = {
     { name: "desktop", width: 1440, height: 900 },
   ],
   autoApproveNew: false,
-  animations: "disabled",
+  updateBaselines: false,
 };
 
 export function defineConfig(overrides: Partial<VRPConfig>): VRPConfig {

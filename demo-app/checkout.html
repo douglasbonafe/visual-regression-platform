@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Northwind Outfitters — Checkout</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">Northwind Outfitters</a>
+    <nav class="site-nav"><a href="/">Shop</a></nav>
+  </header>
+  <main>
+    <h1>Checkout</h1>
+    <div class="checkout">
+      <section class="panel" aria-label="Order items">
+        <!-- Order number and timestamp change on every page load: tests mask them. -->
+        <div class="order-meta" data-testid="order-meta">Order <span id="order-id"></span> · started <span id="order-time"></span></div>
+        <div class="line"><span>Ridgeline 2P Tent <span class="qty">× 1</span></span><span>$249.00</span></div>
+        <div class="line"><span>Lumen 400 Headlamp <span class="qty">× 2</span></span><span>$78.00</span></div>
+        <div class="line"><span>Insulated Bottle 1L <span class="qty">× 1</span></span><span>$29.00</span></div>
+      </section>
+      <aside class="panel totals" aria-label="Order summary">
+        <div class="line"><span>Subtotal</span><span>$356.00</span></div>
+        <div class="line"><span>Shipping</span><span>Free</span></div>
+        <div class="line"><span>Estimated tax</span><span>$28.48</span></div>
+        <div class="line total"><span>Total</span><span data-testid="order-total">$384.48</span></div>
+        <button class="place-order" type="button" data-testid="place-order">Place order</button>
+        <p class="secure-note">Payments are processed securely.</p>
+      </aside>
+    </div>
+  </main>
+  <script>
+    document.getElementById("order-id").textContent =
+      "NW-" + Math.floor(100000 + Math.random() * 900000);
+    document.getElementById("order-time").textContent = new Date().toISOString();
+  </script>
+</body>
+</html>

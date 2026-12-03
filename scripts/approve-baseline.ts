@@ -1,26 +1,29 @@
-#!/usr/bin/env ts-node
 /**
- * CLI to approve snapshots as new baselines.
+ * Approve reviewed screenshots as baselines.
  *
- * Usage:
- *   npm run approve                        # interactive: list pending, approve all
- *   npm run approve -- --name homepage     # approve specific snapshot (all viewports)
- *   npm run approve -- --name homepage --viewport mobile
- *   npm run approve -- --all               # approve everything pending
+ *   npm run approve                                   # list pending, ask before approving
+ *   npm run approve -- --all                          # approve every pending snapshot
+ *   npm run approve -- --name checkout                # every pending viewport of one snapshot
+ *   npm run approve -- --name checkout --viewport mobile
+ *
+ * "Pending" = an actual screenshot that has no baseline yet, or whose last
+ * comparison failed (see listPendingSnapshots).
  */
-
 import { program } from "commander";
 import * as readline from "readline";
 import * as path from "path";
 import { approveSnapshot, listPendingSnapshots } from "../src/core/baseline";
+import { defaultConfig } from "../src/config/vrp.config";
 
 program
   .name("approve-baseline")
-  .description("Approve visual snapshots as new baselines")
+  .description("Approve visual snapshots as baselines")
   .option("--name <name>", "snapshot name to approve")
-  .option("--viewport <viewport>", "viewport to approve (default: all)")
+  .option("--viewport <viewport>", "viewport to approve (default: all pending viewports)")
   .option("--all", "approve all pending snapshots without prompting")
-  .option("--approved-by <user>", "author label for manifest", process.env.USER ?? "ci")
+  .option("--approved-by <user>", "name recorded in manifest.json", process.env.USER ?? "unknown")
+  .option("--baseline-dir <dir>", "baseline directory", defaultConfig.baselineDir)
+  .option("--snapshots-dir <dir>", "snapshots directory", defaultConfig.snapshotsDir)
   .parse();
 
 const opts = program.opts<{
@@ -28,78 +31,50 @@ const opts = program.opts<{
   viewport?: string;
   all?: boolean;
   approvedBy: string;
+  baselineDir: string;
+  snapshotsDir: string;
 }>();
 
-const SNAPSHOTS_DIR = "snapshots";
+function parse(p: string): { name: string; viewport: string } {
+  return { viewport: path.basename(path.dirname(p)), name: path.basename(p, ".png") };
+}
 
 async function confirm(question: string): Promise<boolean> {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolve) => {
     rl.question(`${question} [y/N] `, (answer) => {
       rl.close();
-      resolve(answer.toLowerCase() === "y" || answer.toLowerCase() === "yes");
+      resolve(["y", "yes"].includes(answer.trim().toLowerCase()));
     });
   });
 }
 
-async function main() {
-  if (opts.name && opts.viewport) {
-    // Approve a specific snapshot
-    const actualPath = path.join(SNAPSHOTS_DIR, "actual", opts.viewport, `${opts.name}.png`);
-    approveSnapshot(opts.name, opts.viewport, actualPath, opts.approvedBy);
-    return;
-  }
-
-  if (opts.name) {
-    // Approve all viewports for a given name
-    const pending = listPendingSnapshots(SNAPSHOTS_DIR).filter((p) =>
-      p.includes(`/${opts.name}.png`)
-    );
-
-    if (pending.length === 0) {
-      console.log(`No pending snapshots found for "${opts.name}"`);
-      return;
-    }
-
-    for (const p of pending) {
-      const parts = p.split(path.sep);
-      const viewport = parts[parts.length - 2];
-      const name = parts[parts.length - 1].replace(".png", "");
-      approveSnapshot(name, viewport, p, opts.approvedBy);
-    }
-    return;
-  }
-
-  // List all pending
-  const pending = listPendingSnapshots(SNAPSHOTS_DIR);
+async function main(): Promise<void> {
+  let pending = listPendingSnapshots(opts.baselineDir, opts.snapshotsDir).map((p) => ({ p, ...parse(p) }));
+  if (opts.name) pending = pending.filter((s) => s.name === opts.name);
+  if (opts.viewport) pending = pending.filter((s) => s.viewport === opts.viewport);
 
   if (pending.length === 0) {
-    console.log("✅ No pending snapshots. All baselines are up to date.");
+    console.log("No pending snapshots match. Run the visual tests first (npm run test:visual).");
     return;
   }
 
-  console.log(`\n🆕 Pending snapshots (${pending.length}):\n`);
-  pending.forEach((p, i) => console.log(`  ${i + 1}. ${p}`));
+  console.log(`Pending snapshots (${pending.length}):`);
+  pending.forEach((s) => console.log(`  ${s.viewport}/${s.name}  ←  ${s.p}`));
 
-  if (!opts.all) {
-    const ok = await confirm("\nApprove all as new baselines?");
-    if (!ok) {
-      console.log("Aborted.");
-      return;
-    }
+  const explicit = Boolean(opts.all || opts.name);
+  if (!explicit && !(await confirm("Approve all of them as baselines?"))) {
+    console.log("Aborted.");
+    return;
   }
 
-  for (const p of pending) {
-    const parts = p.split(path.sep);
-    const viewport = parts[parts.length - 2];
-    const name = parts[parts.length - 1].replace(".png", "");
-    approveSnapshot(name, viewport, p, opts.approvedBy);
+  for (const s of pending) {
+    approveSnapshot(opts.baselineDir, s.name, s.viewport, s.p, opts.approvedBy);
+    console.log(`approved ${s.viewport}/${s.name}`);
   }
-
-  console.log(`\n✅ Approved ${pending.length} snapshot(s).`);
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 });

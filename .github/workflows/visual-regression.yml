@@ -1,122 +1,87 @@
 name: Visual Regression
 
 on:
-  pull_request:
-    branches: [main, develop]
   push:
-    branches: [main]
+    branches: [master]
+  pull_request:
+    branches: [master]
   workflow_dispatch:
     inputs:
-      approve_all:
-        description: "Approve all new snapshots as baselines"
-        required: false
-        default: "false"
+      update_baselines:
+        description: "Re-record baselines in the CI image and upload them as an artifact"
+        type: boolean
+        default: false
 
 concurrency:
   group: vrp-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  visual-regression:
-    name: Visual Regression Tests
+  test:
+    name: Unit + visual tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
+    timeout-minutes: 20
+    # Screenshots depend on the browser build and the OS rendering stack.
+    # Running inside the official Playwright image (same version as
+    # @playwright/test in package.json) keeps them identical across runs.
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      options: --ipc=host
+    env:
+      CI: "true"
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          # Full history needed for baseline comparison
-          fetch-depth: 0
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+      - name: Typecheck
+        run: npm run typecheck
 
-      # Restore baselines from cache (keyed on main branch)
-      - name: Restore baselines
-        uses: actions/cache/restore@v4
-        id: baseline-cache
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Visual tests
+        if: ${{ !inputs.update_baselines }}
+        run: npm run test:visual
+
+      - name: Re-record baselines
+        if: ${{ inputs.update_baselines }}
+        run: npm run baselines:update
+
+      - name: Upload re-recorded baselines
+        if: ${{ inputs.update_baselines }}
+        uses: actions/upload-artifact@v7
         with:
+          name: baselines
           path: baselines/
-          key: vrp-baselines-${{ github.base_ref || 'main' }}-${{ hashFiles('baselines/manifest.json') }}
-          restore-keys: |
-            vrp-baselines-${{ github.base_ref || 'main' }}-
-            vrp-baselines-main-
 
-      - name: Auto-approve baselines (workflow_dispatch only)
-        if: github.event.inputs.approve_all == 'true'
-        run: echo "VRP_AUTO_APPROVE=true" >> $GITHUB_ENV
-
-      - name: Run visual regression tests
-        run: npm run test:ci
-        env:
-          BASE_URL: ${{ secrets.BASE_URL || 'https://playwright.dev' }}
-          CI: true
-
-      # Save new/updated baselines only on pushes to main
-      - name: Save baselines
-        if: github.ref == 'refs/heads/main' && success()
-        uses: actions/cache/save@v4
-        with:
-          path: baselines/
-          key: vrp-baselines-main-${{ hashFiles('baselines/manifest.json') }}
-
-      # Upload HTML report as artifact
-      - name: Upload VRP report
-        uses: actions/upload-artifact@v4
+      - name: Job summary
         if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const f = "snapshots/report/report.json";
+            if (!fs.existsSync(f)) { console.log("No visual report produced."); process.exit(0); }
+            const r = JSON.parse(fs.readFileSync(f, "utf8"));
+            const rows = r.results.map(x => `| ${x.name} | ${x.viewport} | ${x.status} | ${(x.diffRatio * 100).toFixed(2)}% | ${x.error ?? ""} |`);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+              "## Visual regression", "",
+              `${r.passed} passed, ${r.failed} failed, ${r.newSnapshots} new`, "",
+              "| Snapshot | Viewport | Status | Diff | Detail |", "|---|---|---|---|---|", ...rows, ""
+            ].join("\n"));
+          '
+
+      - name: Upload report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: vrp-report-${{ github.run_number }}
           path: |
-            snapshots/report/
-            snapshots/diff/
+            snapshots/
+            test-results/
+          if-no-files-found: ignore
           retention-days: 14
-
-      # Comment on PR with summary
-      - name: Comment on PR
-        if: github.event_name == 'pull_request' && always()
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const reportPath = 'snapshots/report/report.json';
-
-            if (!fs.existsSync(reportPath)) {
-              console.log('No report found, skipping comment');
-              return;
-            }
-
-            const report = JSON.parse(fs.readFileSync(reportPath, 'utf-8'));
-            const statusEmoji = report.failed > 0 ? '❌' : '✅';
-
-            const body = [
-              `## ${statusEmoji} Visual Regression Report`,
-              '',
-              `| Status | Count |`,
-              `|--------|-------|`,
-              `| ✅ Passed | ${report.passed} |`,
-              `| ❌ Failed | ${report.failed} |`,
-              `| 🆕 New | ${report.newSnapshots} |`,
-              '',
-              report.failed > 0
-                ? '**Action required:** Visual differences detected. Review the [VRP Report artifact](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).'
-                : '_No visual differences detected._',
-              '',
-              `<sub>Run #${{ github.run_number }} · ${new Date(report.timestamp).toUTCString()}</sub>`
-            ].join('\n');
-
-            await github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body
-            });
