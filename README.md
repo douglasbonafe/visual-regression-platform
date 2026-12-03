@@ -1,5 +1,7 @@
 # Visual Regression Platform
 
+> **Demo project, demo pipeline.** This repository is a portfolio demo, so its CI is a demo too. To save GitHub Actions minutes it does not run on every push or pull request: it runs on a schedule, on the 1st and 16th of each month (about every 15 days), and on demand from the Actions tab. To use it as a real gate, add `push` and `pull_request` triggers back to the workflow. GitHub pauses scheduled workflows after 60 days without repository activity; re-enable them from the Actions tab.
+
 A small, self-hosted visual regression tool built on Playwright and
 [pixelmatch](https://github.com/mapbox/pixelmatch). It captures screenshots
 of a page at several viewports, compares them pixel by pixel with baselines
@@ -122,8 +124,7 @@ package version and re-record.
 
 ## CI
 
-`.github/workflows/visual-regression.yml` runs on pushes and pull requests to
-`master`: `npm ci`, typecheck, unit tests, visual tests. It needs no secrets.
+`.github/workflows/visual-regression.yml` runs on the 1st and 16th of each month and on demand: `npm ci`, typecheck, unit tests, visual tests. It needs no secrets.
 It writes a per-snapshot table to the job summary and uploads `snapshots/`
 (actual, diff, HTML report) and `test-results/` as an artifact.
 
