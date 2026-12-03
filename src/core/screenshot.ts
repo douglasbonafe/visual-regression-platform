@@ -9,45 +9,42 @@ export interface ScreenshotOptions {
   viewport: Viewport;
   snapshotsDir: string;
   fullPage?: boolean;
-  mask?: string[]; // CSS selectors of elements to mask (e.g. dynamic content)
-  waitFor?: string | number; // selector or ms to wait before capture
+  /** CSS selectors of dynamic content (order numbers, timestamps) to paint over. */
+  mask?: string[];
+  /** A CSS selector to wait for, or a number of milliseconds to wait. */
+  waitFor?: string | number;
 }
 
+const FREEZE_MOTION_CSS = `
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    caret-color: transparent !important;
+  }
+`;
+
 /**
- * Captures a screenshot for a given viewport, handles masking of
- * dynamic elements (dates, user avatars, ads, etc.) — same pattern
- * Percy/Applitools use to reduce flaky diffs.
+ * Captures one screenshot at one viewport into
+ * `<snapshotsDir>/actual/<viewport>/<name>.png` and returns that path.
  */
 export async function captureScreenshot(opts: ScreenshotOptions): Promise<string> {
   const { name, page, viewport, snapshotsDir, fullPage = true, mask = [], waitFor } = opts;
 
-  // Set viewport
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
-  // Wait for stability
   if (typeof waitFor === "number") {
     await page.waitForTimeout(waitFor);
   } else if (typeof waitFor === "string") {
-    await page.waitForSelector(waitFor, { state: "visible" });
+    await page.locator(waitFor).first().waitFor({ state: "visible" });
   }
 
-  // Disable CSS animations for deterministic captures
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-duration: 0s !important;
-        animation-delay: 0s !important;
-        transition-duration: 0s !important;
-        transition-delay: 0s !important;
-      }
-    `,
-  });
-
-  // Wait for network idle
+  await page.addStyleTag({ content: FREEZE_MOTION_CSS });
   await page.waitForLoadState("networkidle");
-
-  // Build mask locators
-  const maskLocators = mask.map((selector) => page.locator(selector));
+  // Web fonts load asynchronously; a capture taken before they are ready
+  // renders fallback glyphs and produces a false diff.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
   const outputPath = path.join(snapshotsDir, "actual", viewport.name, `${name}.png`);
   ensureDir(path.dirname(outputPath));
@@ -56,8 +53,9 @@ export async function captureScreenshot(opts: ScreenshotOptions): Promise<string
     path: outputPath,
     fullPage,
     animations: "disabled",
-    mask: maskLocators,
-    maskColor: "#FF00FF", // magenta mask — easy to spot in reviews
+    caret: "hide",
+    mask: mask.map((selector) => page.locator(selector)),
+    maskColor: "#FF00FF",
   });
 
   return outputPath;

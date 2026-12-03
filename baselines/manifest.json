@@ -1,0 +1,38 @@
+{
+  "version": "1",
+  "updatedAt": "2026-12-03T00:52:58.370Z",
+  "snapshots": {
+    "catalog__desktop": {
+      "name": "catalog",
+      "viewport": "desktop",
+      "path": "desktop/catalog.png",
+      "approvedAt": "2026-12-03T00:52:57.468Z",
+      "approvedBy": "update-mode",
+      "checksum": "7d24f4d9d062"
+    },
+    "catalog__mobile": {
+      "name": "catalog",
+      "viewport": "mobile",
+      "path": "mobile/catalog.png",
+      "approvedAt": "2026-12-03T00:52:57.350Z",
+      "approvedBy": "update-mode",
+      "checksum": "f7490404a7e3"
+    },
+    "checkout__desktop": {
+      "name": "checkout",
+      "viewport": "desktop",
+      "path": "desktop/checkout.png",
+      "approvedAt": "2026-12-03T00:52:58.369Z",
+      "approvedBy": "update-mode",
+      "checksum": "ca9b7fcf3740"
+    },
+    "checkout__mobile": {
+      "name": "checkout",
+      "viewport": "mobile",
+      "path": "mobile/checkout.png",
+      "approvedAt": "2026-12-03T00:52:58.280Z",
+      "approvedBy": "update-mode",
+      "checksum": "e9b26988306f"
+    }
+  }
+}
